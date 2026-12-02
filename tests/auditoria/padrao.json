@@ -1,0 +1,32 @@
+{
+  "padrao": "PAF-1 — Padrão de Auditoria de Ferramentas (Departamento Jurídico Econet)",
+  "versao": "1.0",
+  "escala": "0,0 a 10,0 por dimensão; nota global = média ponderada",
+  "penalidades": { "C": 2.0, "A": 1.0, "M": 0.4, "B": 0.1, "NV": 0.2 },
+  "legenda": { "C": "Crítico: resultado fiscal/jurídico errado, perda de dados ou falha de segurança", "A": "Alto: falha relevante de regra, dado, acessibilidade crítica ou base normativa", "M": "Médio: falha de robustez/usabilidade com solução conhecida", "B": "Baixo: melhoria de acabamento", "NV": "Não verificado: ponto exigido pelo padrão que não pôde ser confirmado nesta rodada" },
+  "tetos": { "C": 6.0, "A": 8.9 },
+  "regra_tetos": "Dimensão com achado Crítico aberto não passa de 6,0; com achado Alto aberto não passa de 8,9. Portanto, 9,0 exige zero Crítico e zero Alto.",
+  "faixas": [ [9.0, "Apto: próximo da perfeição"], [8.0, "Bom, com ressalvas: corrigir pendências antes de ampliar divulgação"], [7.0, "Atenção: uso restrito e supervisionado"], [0, "Não liberar para clientes"] ],
+  "dimensoes": {
+    "M1": { "nome": "Motor de cálculo — obra predial", "peso": 20 },
+    "M2": { "nome": "Motor de cálculo — obra não predial", "peso": 8 },
+    "M3": { "nome": "Dados e fontes (série VAU e tabelas)", "peso": 15 },
+    "M4": { "nome": "Entrada de dados e usabilidade", "peso": 10 },
+    "M5": { "nome": "Memória de cálculo, relatório e impressão", "peso": 7 },
+    "M6": { "nome": "Persistência, importação e exportação", "peso": 6 },
+    "M7": { "nome": "Consulta VAU (vitrine, gráficos, ranking, CSV)", "peso": 5 },
+    "M8": { "nome": "Acessibilidade e responsividade", "peso": 8 },
+    "M9": { "nome": "Segurança e privacidade", "peso": 6 },
+    "M10": { "nome": "Conteúdo jurídico, base normativa e transparência", "peso": 8 },
+    "M11": { "nome": "Engenharia: testes, versionamento e rotina de atualização", "peso": 5 },
+    "M12": { "nome": "Desempenho", "peso": 2 }
+  },
+  "rotina_mensal": [
+    "1. Atualizar o código local (git pull) e registrar commit auditado.",
+    "2. Executar: node tests/sero.test.js; node tests/audit-engine.js; node tests/audit-vau.js; python3 tests/audit-ui.py.",
+    "3. Conferir a competência do mês corrente na série de dados (M3) e a versão vigente do Manual/normas (M1, M10) em fonte oficial.",
+    "4. Reabrir o arquivo do mês anterior em tests/auditoria, marcar corrigidos, lançar novos achados e rodar: node tests/auditoria/pontuar.js AAAA-MM.",
+    "5. Publicar o relatório (Docs) com notas, delta sobre o mês anterior e plano de correção; atualizar CHANGELOG."
+  ],
+  "estrutura_do_relatorio": ["Resumo e nota global (com delta)", "Metodologia e escopo", "Notas por dimensão", "Achados por dimensão (evidência, correção, esforço, norma)", "Caminho para 9,0 e para 10,0", "Testes executados e resultados", "Pontos não verificados", "Fontes"]
+}
