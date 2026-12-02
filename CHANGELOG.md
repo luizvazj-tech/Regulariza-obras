@@ -4,6 +4,7 @@ Registro de alterações do Simulador de Aferição de Obras – SERO (https://r
 
 ## 2026-12-02
 - **Nova funcionalidade (index.html):** importação de VAU por arquivo .json, .csv, .tsv ou .txt, ou por colagem do Excel, na aba Cadastro de VAU, com análise prévia (formato, quantidade, novos/iguais/divergentes da série RFB, erros por linha), aplicação confirmada, exportação dos cadastros em JSON e modelo CSV. Validação: competência, UF, destinação 1 a 7 e faixa de R$ 100 a R$ 20.000 por m². Parser no motor (`SeroEngine.parseVauImport`) e testes em `tests/vau-import.test.js` (17 verificações).
+- Botão "Atualizar VAU (importar tabela)" no cabeçalho (visível em todas as abas) e na Consulta VAU, que leva direto à área de importação.
 - Primeira auditoria completa pelo padrão PAF-1 (`tests/auditoria/padrao.json`): nota global 8,53 (Bom, com ressalvas); 47 achados (4 Altos, 18 Médios, 15 Baixos, 10 Não verificados), registrados em `tests/auditoria/2026-12.json`.
 - Adicionados `tests/audit-engine.js`, `tests/audit-vau.js`, `tests/audit-ui.py` (Playwright + axe-core) e `tests/auditoria/pontuar.js` (`node tests/auditoria/pontuar.js AAAA-MM`).
 
