@@ -42,6 +42,18 @@ table.dt td{padding:4px;border:1px solid var(--bd);vertical-align:middle}
 .hid{display:none!important}
 .toast{position:fixed;right:16px;top:16px;background:#1b2430;color:#fff;padding:10px 14px;border-radius:6px;z-index:99;max-width:340px;opacity:0;transition:.25s;pointer-events:none}
 .toast.on{opacity:1}
+.toast.ok{background:#14693a}.toast.er{background:#a12a20}.toast.wrn{background:#8a5a00}
+.btn:active:not(:disabled){transform:translateY(1px);filter:brightness(.92)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:focus-visible{outline:3px solid #ffb300;outline-offset:2px}
+.btn.busy{position:relative;cursor:progress;pointer-events:none}
+.btn.busy::before{content:"";display:inline-block;width:11px;height:11px;margin-right:7px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.st{display:flex;gap:10px;align-items:flex-start;border-radius:6px;padding:10px 12px;margin:8px 0;border:1px solid;font-size:13px}
+.st .ic{font-weight:bold;font-size:16px;line-height:1.2}.st .tm{margin-left:auto;font-size:11px;opacity:.75;white-space:nowrap}
+.st-info{background:#eaf1fb;border-color:#aac4ee;color:#0b3d91}.st-ok{background:#e8f6ee;border-color:#8fd0aa;color:#14693a}
+.st-er{background:#fdecea;border-color:#e59b95;color:#a12a20}.st-wrn{background:#fff7e0;border-color:#e2c46a;color:#7a5200}
+.flash{animation:flash 1.8s ease-out}@keyframes flash{0%{box-shadow:0 0 0 4px #ffb300;background:#fff3cd}100%{box-shadow:0 0 0 0 transparent;background:transparent}}
 .rowact{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .pill{display:inline-block;background:var(--cz);border:1px solid var(--bd);border-radius:10px;padding:1px 8px;font-size:11px;margin-left:6px}
 .sl{width:100%;border-collapse:collapse}.sl td,.sl th{border-bottom:1px solid var(--bd);padding:8px 6px;text-align:left;font-size:13px}
@@ -114,7 +126,7 @@ header.top .btn.pri{background:#ffd54a;color:#0b3d91;border-color:#ffd54a;font-w
   <button data-t="ajuda">Ajuda e premissas</button>
 </nav>
 <main>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <!-- ============ CONSULTA VAU ============ -->
 <section class="tabpane" id="tab-vau">
@@ -188,12 +200,15 @@ header.top .btn.pri{background:#ffd54a;color:#0b3d91;border-color:#ffd54a;font-w
     <p class="note">O simulador já traz a série oficial da Receita Federal (06/2021 a 11/2026, 27 UFs). Use este cadastro apenas para valores próprios ou competências futuras ainda não incluídas (digitando ou importando uma tabela/arquivo JSON); os valores cadastrados prevalecem sobre a série embutida.</p><div class="okb" id="vau-cob"></div>
     <div class="grid" id="vau-form"></div>
     <div class="rowact"><button class="btn pri" id="b-vau-save">Salvar valores</button><button class="btn" id="b-vau-load">Carregar valores existentes</button></div>
+    <div id="vau-status" role="status" aria-live="polite"></div>
     <h4 id="vi-sec" tabindex="-1">Importar tabela ou arquivo JSON de VAU</h4>
     <p class="note">Aceita arquivo <b>.json</b>, <b>.csv</b>, <b>.tsv</b> ou <b>.txt</b>, ou a tabela colada diretamente do Excel. Formatos reconhecidos: (a) JSON no formato da série embutida {"2026-12":{"SP":[v1,…,v7]}} ou com valores por destinação; (b) JSON em lista de registros (mes, uf, d1…d7 ou destinacao e valor); (c) tabela com cabeçalho <code>mes;uf;1;2;3;4;5;6;7</code> (ou com os nomes das destinações), sem cabeçalho com 9 colunas, ou em formato longo <code>mes;uf;destinacao;valor</code>. Competência como AAAA-MM, MM/AAAA ou mmm/AAAA; decimal com vírgula ou ponto. Os valores importados ficam neste navegador e prevalecem sobre a série embutida.</p>
     <div class="grid"><label class="f"><span>Arquivo (.json, .csv, .tsv ou .txt)</span><input type="file" id="vi-file" accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/plain"></label></div>
     <label class="f"><span>Ou cole aqui a tabela ou o JSON</span><textarea id="vi-txt" rows="6" spellcheck="false" placeholder="mes;uf;1;2;3;4;5;6;7&#10;12/2026;SP;2.000,00;1.800,00;1.900,00;900,00;1.100,00;1.100,00;1.900,00"></textarea></label>
-    <div class="rowact"><button class="btn pri" id="b-vi-analisar">Analisar</button><button class="btn" id="b-vi-aplicar" disabled>Aplicar importação</button><button class="btn" id="b-vi-limpar">Limpar</button><button class="btn" id="b-vi-modelo">Baixar modelo CSV</button><button class="btn" id="b-vi-export">Exportar cadastros (JSON)</button></div>
-    <div id="vi-out" aria-live="polite"></div>
+    <div class="rowact"><button class="btn pri" id="b-vi-analisar">Analisar</button><button class="btn" id="b-vi-aplicar" disabled aria-describedby="vi-hint">Aplicar importação</button><button class="btn" id="b-vi-limpar">Limpar</button><button class="btn" id="b-vi-modelo">Baixar modelo CSV</button><button class="btn" id="b-vi-export">Exportar cadastros (JSON)</button></div>
+    <p class="note" id="vi-hint">O botão "Aplicar importação" é habilitado depois de uma análise com ao menos um valor válido. Nada é gravado antes de você aplicar.</p>
+    <div id="vi-status" role="status" aria-live="polite"></div>
+    <div id="vi-out"></div>
     <h4>Cadastros personalizados</h4><div id="vau-custom"></div>
     <h4>Consulta da tabela embutida</h4>
     <div class="grid"><label class="f"><span>Mês</span><select id="vq-mes"></select></label><label class="f"><span>UF</span><select id="vq-uf"></select></label></div>
@@ -864,7 +879,7 @@ function goTab(t){
   window.scrollTo(0,0);
 }
 document.getElementById('tabs').addEventListener('click',function(e){ var b=e.target.closest('button'); if(b) goTab(b.dataset.t); });
-function toast(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(function(){ t.classList.remove('on'); },3200); }
+function toast(m,tipo){ var t=document.getElementById('toast'); t.textContent=m; t.className='toast on'+(tipo?' '+tipo:''); clearTimeout(toast._t); toast._t=setTimeout(function(){ t.classList.remove('on'); },tipo==='er'?7000:4500); }
 
 /* ---------- persistência das simulações ---------- */
 function listSims(){ try{ return JSON.parse(lsGet(STORE_KEY)||'[]')||[]; }catch(e){ return []; } }
@@ -906,47 +921,85 @@ function renderVauTab(){
 function renderVauCob(){
   var todas=UFS.slice(), ms=Object.keys(tables.vau).sort(), grupos=[], ult=null;
   ms.forEach(function(m){ var u=Object.keys(tables.vau[m]).sort(); var s=u.join(','); if(ult&&ult.s===s&&ult.fim!==null){ ult.fim=m; } else { ult={ini:m,fim:m,s:s,u:u}; grupos.push(ult); } });
-  var h='<b>Cobertura da tabela embutida</b><br>'+grupos.map(function(g){ var falt=todas.filter(function(x){ return g.u.indexOf(x)<0; }); return g.ini+(g.fim!==g.ini?' a '+g.fim:'')+': '+g.u.length+' UFs'+(falt.length?' (sem dados: '+falt.join(', ')+')':''); }).join('<br>')+'<br><span class="note">Meses sem linha acima (ex.: fev/2025 a dez/2025) não constam da tabela embutida – informe o VAU manualmente ou cadastre-o abaixo.</span>';
+  var h='<b>Cobertura da tabela embutida</b><br>'+grupos.map(function(g){ var falt=todas.filter(function(x){ return g.u.indexOf(x)<0; }); return g.ini+(g.fim!==g.ini?' a '+g.fim:'')+': '+g.u.length+' UFs'+(falt.length?' (sem dados: '+falt.join(', ')+')':''); }).join('<br>')+''+(Object.keys(tables.custom).length?'<br><b>Cadastros personalizados (importados ou digitados):</b> '+Object.keys(tables.custom).sort().join(', ')+' – prevalecem sobre a série embutida.':'')+'<br><span class="note">Meses sem linha acima (ex.: fev/2025 a dez/2025) não constam da tabela embutida – informe o VAU manualmente ou cadastre-o abaixo.</span>';
   document.getElementById('vau-cob').innerHTML=h;
 }
 function renderVauQuery(){ var m=document.getElementById('vq-mes').value,u=document.getElementById('vq-uf').value; var t=tables.vau[m]&&tables.vau[m][u]; document.getElementById('vq-out').innerHTML=t?'<table class="dt"><tr>'+DESTORD.map(function(d){ return '<th>'+esc(DESTM[d])+'</th>'; }).join('')+'</tr><tr>'+DESTORD.map(function(d){ return '<td>'+(t[d]?n2(t[d]):'—')+'</td>'; }).join('')+'</tr></table>':''; }
 document.getElementById('vq-mes').onchange=renderVauQuery; document.getElementById('vq-uf').onchange=renderVauQuery;
 function renderVauCustom(){ var h='',c=tables.custom; Object.keys(c).sort().forEach(function(m){ Object.keys(c[m]).forEach(function(u){ h+='<tr><td>'+m+'</td><td>'+u+'</td><td>'+DESTORD.map(function(d){ return c[m][u][d]?esc(DESTM[d])+': '+n2(c[m][u][d]):''; }).filter(Boolean).join(' · ')+'</td><td><button class="btn sm dg" data-vdel="'+m+'|'+u+'">Remover</button></td></tr>'; }); }); document.getElementById('vau-custom').innerHTML=h?'<table class="sl"><tr><th>Mês</th><th>UF</th><th>Valores</th><th></th></tr>'+h+'</table>':'<p class="note">Nenhum cadastro personalizado.</p>'; }
-function delete_vau_custom(k){ var p=k.split('|'); if(tables.custom[p[0]]){ delete tables.custom[p[0]][p[1]]; if(!Object.keys(tables.custom[p[0]]).length) delete tables.custom[p[0]]; } lsSet(VAUC_KEY,JSON.stringify(tables.custom)); renderVauCustom(); update(); }
-document.getElementById('b-vau-save').onclick=function(){ var m=document.getElementById('vf-mes').value.trim(),u=document.getElementById('vf-uf').value; if(!/^\d{4}-\d{2}$/.test(m)){ toast('Informe o mês no formato AAAA-MM'); return; } var o={}; DESTORD.forEach(function(d){ var v=E.num(document.getElementById('vf-'+d).value); if(v>0) o[d]=v; }); if(!Object.keys(o).length){ toast('Informe ao menos um valor'); return; } tables.custom[m]=tables.custom[m]||{}; tables.custom[m][u]=Object.assign(tables.custom[m][u]||{},o); lsSet(VAUC_KEY,JSON.stringify(tables.custom)); renderVauCustom(); update(); toast('VAU cadastrado para '+m+'/'+u); };
-document.getElementById('b-vau-load').onclick=function(){ var m=document.getElementById('vf-mes').value.trim(),u=document.getElementById('vf-uf').value; var t=(tables.custom[m]&&tables.custom[m][u])||(tables.vau[m]&&tables.vau[m][u])||{}; DESTORD.forEach(function(d){ document.getElementById('vf-'+d).value=t[d]?n2(t[d]):''; }); };
+function delete_vau_custom(k){ var p=k.split('|'); if(tables.custom[p[0]]){ delete tables.custom[p[0]][p[1]]; if(!Object.keys(tables.custom[p[0]]).length) delete tables.custom[p[0]]; } lsSet(VAUC_KEY,JSON.stringify(tables.custom)); renderVauCustom(); renderVauCob(); update(); toast('Cadastro removido: '+k.replace('|','/'),'ok'); }
+document.getElementById('b-vau-save').onclick=function(){ var m=document.getElementById('vf-mes').value.trim(),u=document.getElementById('vf-uf').value;
+  if(!/^\d{4}-\d{2}$/.test(m)) { stBox('vau-status','er','Não foi salvo: informe o mês no formato AAAA-MM (ex.: 2026-12).',''); document.getElementById('vf-mes').focus(); return; }
+  var o={}; DESTORD.forEach(function(d){ var v=E.num(document.getElementById('vf-'+d).value); if(v>0) o[d]=v; });
+  if(!Object.keys(o).length){ stBox('vau-status','er','Não foi salvo: informe ao menos um valor de VAU.',''); return; }
+  tables.custom[m]=tables.custom[m]||{}; tables.custom[m][u]=Object.assign(tables.custom[m][u]||{},o); storeOK=true; lsSet(VAUC_KEY,JSON.stringify(tables.custom)); renderVauCustom(); renderVauCob(); update();
+  if(storeOK) stBox('vau-status','ok','VAU salvo para '+m+'/'+u+'.',Object.keys(o).length+' valor(es) gravado(s) neste navegador; as simulações já os utilizam.'); else stBox('vau-status','wrn','VAU aplicado só nesta sessão.','O navegador bloqueou o armazenamento local; use Exportar cadastros (JSON) para guardá-lo.'); };
+document.getElementById('b-vau-load').onclick=function(){ var m=document.getElementById('vf-mes').value.trim(),u=document.getElementById('vf-uf').value; var t=(tables.custom[m]&&tables.custom[m][u])||(tables.vau[m]&&tables.vau[m][u])||{}; DESTORD.forEach(function(d){ document.getElementById('vf-'+d).value=t[d]?n2(t[d]):''; });
+  if(Object.keys(t).length) stBox('vau-status','ok','Valores carregados para '+m+'/'+u+'.','Edite os campos e clique em Salvar valores.'); else stBox('vau-status','wrn','Nenhum valor encontrado para '+m+'/'+u+'.','Esta competência/UF não consta da série embutida nem dos cadastros personalizados.'); };
 
+/* ---------- feedback de ações (estado, resultado e confirmação de clique) ---------- */
+function hora(){ return new Date().toLocaleTimeString('pt-BR'); }
+function stBox(id,tipo,titulo,det){
+  var ic={info:'ℹ',ok:'✔',er:'✖',wrn:'⚠'}[tipo]||'ℹ', el=document.getElementById(id);
+  el.innerHTML='<div class="st st-'+tipo+'" role="'+(tipo==='er'?'alert':'status')+'"><span class="ic" aria-hidden="true">'+ic+'</span><div><b>'+esc(titulo)+'</b>'+(det?'<br>'+det:'')+'</div><span class="tm">'+hora()+'</span></div>';
+}
+function comBusy(btn,txt,fn){ // mostra "em andamento" no botão, garante tempo mínimo visível e libera ao fim
+  if(btn.classList.contains('busy')) return; var orig=btn.textContent, dis=btn.disabled;
+  btn.classList.add('busy'); btn.textContent=txt; btn.setAttribute('aria-busy','true'); btn.disabled=true;
+  setTimeout(function(){ var ok=false; try{ fn(); ok=true; }catch(e){ stBox(btn.dataset.st||'vi-status','er','Erro inesperado ao executar a ação.',esc(e&&e.message||e)); }
+    setTimeout(function(){ btn.classList.remove('busy'); btn.textContent=orig; btn.removeAttribute('aria-busy'); btn.disabled=btn.dataset.keepdis==='1'?true:(ok&&btn.dataset.after==='dis'?true:dis&&btn.dataset.after!=='en'?dis:false); if(btn.dataset.recalc) window[btn.dataset.recalc](); },350); },60);
+}
 /* ---------- importação de VAU (arquivo, colagem) ---------- */
 var VI=null;
-function viLimpar(){ VI=null; document.getElementById('vi-out').innerHTML=''; document.getElementById('b-vi-aplicar').disabled=true; }
-function viAnalisar(){
-  var txt=document.getElementById('vi-txt').value, R=E.parseVauImport(txt), out=document.getElementById('vi-out'), btn=document.getElementById('b-vi-aplicar');
-  var nm=Object.keys(R.reg).sort(), nl=0, novo=0, igual=0, difere=0, subst=0, h='';
+function viAplicarEstado(){ document.getElementById('b-vi-aplicar').disabled=!VI; }
+function viLimpar(){ VI=null; document.getElementById('vi-out').innerHTML=''; viAplicarEstado(); }
+function viAnalisar(origem){
+  var txt=document.getElementById('vi-txt').value, out=document.getElementById('vi-out');
+  if(!txt.trim()){ viLimpar(); stBox('vi-status','er','Nada para analisar.','Selecione um arquivo (.json, .csv, .tsv ou .txt) ou cole a tabela/JSON no campo acima e clique em Analisar.'); document.getElementById('vi-txt').focus(); return; }
+  var R=E.parseVauImport(txt), nm=Object.keys(R.reg).sort(), nl=0, novo=0, igual=0, difere=0, subst=0, h='';
   nm.forEach(function(m){ Object.keys(R.reg[m]).forEach(function(u){ nl++; Object.keys(R.reg[m][u]).forEach(function(d){
     var v=R.reg[m][u][d], c=tables.custom[m]&&tables.custom[m][u]&&tables.custom[m][u][d], o=tables.vau[m]&&tables.vau[m][u]&&tables.vau[m][u][d];
     if(c!=null&&c!==v) subst++; else if(o==null) novo++; else if(Math.abs(o-v)<0.005) igual++; else difere++; }); }); });
-  h+='<div class="'+(R.nValores&&!R.erros.length?'okb':'wrn')+'" role="status"><b>Formato: '+esc(R.formato||'—')+'.</b> '+R.nValores+' valor(es) válido(s) em '+nm.length+' competência(s) e '+nl+' linha(s) UF.';
-  if(R.nValores) h+='<br>Novos (sem valor na série RFB): '+novo+' · iguais à série RFB: '+igual+' · diferentes da série RFB: '+difere+' · substituem cadastro personalizado: '+subst+'.'+(nm.length?'<br>Período: '+nm[0]+(nm.length>1?' a '+nm[nm.length-1]:'')+'.':'');
-  h+='</div>';
+  var resumo=R.nValores+' valor(es) válido(s) em '+nm.length+' competência(s)'+(nm.length?' ('+nm[0]+(nm.length>1?' a '+nm[nm.length-1]:'')+')':'')+' e '+nl+' linha(s) UF. Formato: '+esc(R.formato||'—')+'.';
+  var det='Novos (sem valor na série RFB): <b>'+novo+'</b> · já iguais à série RFB: '+igual+' · diferentes da série RFB: <b>'+difere+'</b> · substituem cadastro personalizado: '+subst+'.';
   if(difere) h+='<p class="note">Atenção: '+difere+' valor(es) divergem da série oficial embutida e passarão a prevalecer nas simulações. Confira a fonte (e-CAC, Sero &gt; Consultar Tabela VAU) antes de aplicar.</p>';
   if(R.erros.length) h+='<p><b>'+R.erros.length+' erro(s) – estes valores não serão importados:</b></p><ul>'+R.erros.slice(0,15).map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+(R.erros.length>15?'<li>… e mais '+(R.erros.length-15)+'.</li>':'')+'</ul>';
   if(R.avisos.length) h+='<ul>'+R.avisos.slice(0,5).map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>';
-  out.innerHTML=h; VI=R.nValores?R:null; btn.disabled=!VI;
+  out.innerHTML=h; VI=R.nValores?R:null; viAplicarEstado();
+  var pre=origem?'Arquivo "'+esc(origem)+'" lido. ':'';
+  if(!R.nValores) stBox('vi-status','er','Importação não é possível: nenhum valor válido encontrado. Nada foi gravado.',pre+esc(R.erros[0]||'Verifique o formato.')+' Veja os erros abaixo e corrija o arquivo.');
+  else if(R.erros.length) stBox('vi-status','wrn','Análise concluída com '+R.erros.length+' erro(s). Nada foi gravado ainda.',pre+resumo+'<br>'+det+'<br>Os valores com erro serão ignorados. Clique em <b>Aplicar importação</b> para gravar apenas os válidos.');
+  else stBox('vi-status','ok','Análise concluída: arquivo válido. Nada foi gravado ainda.',pre+resumo+'<br>'+det+'<br>Clique em <b>Aplicar importação</b> para gravar.');
 }
-document.getElementById('b-vi-analisar').onclick=viAnalisar;
-document.getElementById('b-vi-limpar').onclick=function(){ document.getElementById('vi-txt').value=''; document.getElementById('vi-file').value=''; viLimpar(); };
-document.getElementById('vi-txt').oninput=viLimpar;
-document.getElementById('vi-file').onchange=function(ev){ var f=ev.target.files[0]; if(!f) return; if(f.size>3*1024*1024){ toast('Arquivo acima de 3 MB'); return; }
-  var r=new FileReader(); r.onload=function(){ document.getElementById('vi-txt').value=String(r.result||''); viAnalisar(); }; r.onerror=function(){ toast('Não foi possível ler o arquivo'); }; r.readAsText(f,'utf-8'); };
-document.getElementById('b-vi-aplicar').onclick=function(){ if(!VI) return; var gr=0, ja=0;
-  Object.keys(VI.reg).forEach(function(m){ Object.keys(VI.reg[m]).forEach(function(u){ Object.keys(VI.reg[m][u]).forEach(function(d){
-    var v=VI.reg[m][u][d], o=tables.vau[m]&&tables.vau[m][u]&&tables.vau[m][u][d], c=tables.custom[m]&&tables.custom[m][u];
+document.getElementById('b-vi-analisar').dataset.st='vi-status'; document.getElementById('b-vi-analisar').dataset.after='en';
+document.getElementById('b-vi-analisar').onclick=function(){ comBusy(this,'Analisando…',function(){ viAnalisar(); }); };
+document.getElementById('b-vi-limpar').onclick=function(){ document.getElementById('vi-txt').value=''; document.getElementById('vi-file').value=''; viLimpar(); stBox('vi-status','info','Campos limpos.','Nada foi alterado nos cadastros já gravados.'); };
+document.getElementById('vi-txt').oninput=function(){ if(VI){ viLimpar(); stBox('vi-status','info','O texto foi alterado.','Clique em Analisar novamente antes de aplicar.'); } };
+document.getElementById('vi-file').onchange=function(ev){ var f=ev.target.files[0]; if(!f) return;
+  if(f.size>3*1024*1024){ viLimpar(); stBox('vi-status','er','Arquivo recusado: acima de 3 MB.',esc(f.name)+' ('+Math.round(f.size/1024)+' KB). Divida o arquivo em partes menores.'); ev.target.value=''; return; }
+  viLimpar(); stBox('vi-status','info','Arquivo recebido: '+f.name+' ('+Math.max(1,Math.round(f.size/1024))+' KB). Lendo…','');
+  var r=new FileReader(); r.onload=function(){ document.getElementById('vi-txt').value=String(r.result||''); try{ viAnalisar(f.name); }catch(e){ stBox('vi-status','er','Erro ao analisar o arquivo.',esc(e.message||e)); } };
+  r.onerror=function(){ stBox('vi-status','er','Não foi possível ler o arquivo '+f.name+'.','Verifique se ele não está aberto em outro programa e tente novamente.'); }; r.readAsText(f,'utf-8'); };
+document.getElementById('b-vi-aplicar').dataset.st='vi-status'; document.getElementById('b-vi-aplicar').dataset.after='dis';
+document.getElementById('b-vi-aplicar').onclick=function(){ if(!VI) return; comBusy(this,'Aplicando…',function(){
+  var gr=0, ja=0, ms={}; var R=VI;
+  Object.keys(R.reg).forEach(function(m){ Object.keys(R.reg[m]).forEach(function(u){ Object.keys(R.reg[m][u]).forEach(function(d){
+    var v=R.reg[m][u][d], o=tables.vau[m]&&tables.vau[m][u]&&tables.vau[m][u][d], c=tables.custom[m]&&tables.custom[m][u];
     if(o!=null&&Math.abs(o-v)<0.005){ ja++; if(c&&c[d]!=null){ delete c[d]; if(!Object.keys(c).length) delete tables.custom[m][u]; if(!Object.keys(tables.custom[m]).length) delete tables.custom[m]; } return; }
-    tables.custom[m]=tables.custom[m]||{}; tables.custom[m][u]=tables.custom[m][u]||{}; tables.custom[m][u][d]=v; gr++; }); }); });
-  lsSet(VAUC_KEY,JSON.stringify(tables.custom)); viLimpar(); document.getElementById('vi-txt').value=''; document.getElementById('vi-file').value='';
-  renderVauCustom(); update(); toast(gr+' valor(es) novo(s) ou alterado(s) gravado(s); '+ja+' já constavam da série RFB'); };
-document.getElementById('b-vi-modelo').onclick=function(){ download('modelo-vau.csv','\uFEFFmes;uf;1;2;3;4;5;6;7\r\n2026-12;SP;;;;;;;\r\n','text/csv;charset=utf-8'); };
-document.getElementById('b-vi-export').onclick=function(){ if(!Object.keys(tables.custom).length){ toast('Nenhum cadastro personalizado para exportar'); return; } download('vau-personalizado-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(tables.custom,null,1)); };
+    tables.custom[m]=tables.custom[m]||{}; tables.custom[m][u]=tables.custom[m][u]||{}; tables.custom[m][u][d]=v; gr++; ms[m]=1; }); }); });
+  storeOK=true; lsSet(VAUC_KEY,JSON.stringify(tables.custom));
+  var conf=-1; if(storeOK){ try{ var rb=JSON.parse(localStorage.getItem(VAUC_KEY)||'{}'); conf=0; Object.keys(rb).forEach(function(m){ Object.keys(rb[m]).forEach(function(u){ conf+=Object.keys(rb[m][u]).length; }); }); }catch(e){ conf=-1; } }
+  var tot=0; Object.keys(tables.custom).forEach(function(m){ Object.keys(tables.custom[m]).forEach(function(u){ tot+=Object.keys(tables.custom[m][u]).length; }); });
+  var nms=Object.keys(ms).sort(); VI=null; document.getElementById('vi-out').innerHTML=''; document.getElementById('vi-txt').value=''; document.getElementById('vi-file').value='';
+  renderVauCustom(); renderVauCob(); update();
+  var per=nms.length?nms[0]+(nms.length>1?' a '+nms[nms.length-1]:''):'';
+  if(!gr) stBox('vi-status','ok','Importação concluída: nada a gravar.','Todos os '+ja+' valores já constam da série RFB embutida; os cadastros personalizados não foram alterados.');
+  else if(!storeOK||conf!==tot) stBox('vi-status','wrn','Importação aplicada, mas NÃO foi gravada de forma permanente.','O navegador bloqueou o armazenamento local: os '+gr+' valores valem só enquanto esta página estiver aberta. Use <b>Exportar cadastros (JSON)</b> para guardá-los.');
+  else stBox('vi-status','ok','Importação concluída e verificada: '+gr+' valor(es) gravado(s) neste navegador.','Competência(s): '+per+'. Já constavam da série RFB (não duplicados): '+ja+'. Total de valores personalizados agora: '+tot+' (conferido por leitura do armazenamento). As simulações já usam esses valores. <a href="#vau-custom" id="vi-ver">Ver cadastros personalizados</a>');
+  var ver=document.getElementById('vi-ver'); if(ver) ver.onclick=function(e){ e.preventDefault(); document.getElementById('vau-custom').scrollIntoView({behavior:'smooth',block:'start'}); };
+  toast('Importação concluída: '+gr+' valor(es) gravado(s)','ok'); }); };
+document.getElementById('b-vi-modelo').onclick=function(){ download('modelo-vau.csv','﻿mes;uf;1;2;3;4;5;6;7\r\n2026-12;SP;;;;;;;\r\n','text/csv;charset=utf-8'); stBox('vi-status','ok','Modelo CSV gerado: modelo-vau.csv.','O download foi iniciado; procure o arquivo na pasta Downloads do navegador. Preencha os valores e importe novamente.'); };
+document.getElementById('b-vi-export').onclick=function(){ var n=Object.keys(tables.custom).length; if(!n){ stBox('vi-status','er','Nada para exportar.','Ainda não há cadastros personalizados neste navegador.'); return; } var nome='vau-personalizado-'+new Date().toISOString().slice(0,10)+'.json'; download(nome,JSON.stringify(tables.custom,null,1)); stBox('vi-status','ok','Exportação gerada: '+nome+'.',n+' competência(s) exportada(s). O download foi iniciado; procure o arquivo na pasta Downloads.'); };
 
 /* ---------- ajuda ---------- */
 document.getElementById('ajuda-txt').innerHTML=
@@ -985,7 +1038,7 @@ document.getElementById('b-brand').onclick=function(){ document.getElementById('
 document.getElementById('br-save').onclick=function(){ lsSet(BR_KEY,JSON.stringify({nome:document.getElementById('br-nome').value.trim(),sub:document.getElementById('br-sub').value.trim(),wa:document.getElementById('br-wa').value.trim(),mail:document.getElementById('br-mail').value.trim(),site:document.getElementById('br-site').value.trim(),cta:document.getElementById('br-cta').value.trim()||BR_DEF.cta})); applyBrand(); toast('Vitrine personalizada'); };
 document.getElementById('br-clear').onclick=function(){ lsSet(BR_KEY,'{}'); applyBrand(); toast('Padrão restaurado'); };
 document.getElementById('b-ir-sim').onclick=function(){ goTab('sim'); };
-function irImportarVau(){ goTab('cad'); var h=document.getElementById('vi-sec'); h.scrollIntoView({behavior:'smooth',block:'start'}); setTimeout(function(){ try{ document.getElementById('vi-file').focus({preventScroll:true}); }catch(e){} },350); }
+function irImportarVau(){ goTab('cad'); var h=document.getElementById('vi-sec'); h.scrollIntoView({behavior:'smooth',block:'start'}); h.classList.remove('flash'); void h.offsetWidth; h.classList.add('flash'); stBox('vi-status','info','Você está na área de importação de VAU.','Selecione um arquivo (.json, .csv, .tsv ou .txt) ou cole a tabela no campo abaixo. Nada será gravado até você analisar e clicar em Aplicar importação.'); setTimeout(function(){ try{ document.getElementById('vi-file').focus({preventScroll:true}); }catch(e){} },350); }
 document.getElementById('b-vau-imp-top').onclick=irImportarVau; document.getElementById('b-vau-imp-hero').onclick=irImportarVau;
 
 /* ---------- consulta VAU ---------- */
