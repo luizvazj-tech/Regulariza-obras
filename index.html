@@ -510,7 +510,7 @@ header.top .btn.pri{background:#ffd54a;color:#0b3d91;border-color:#ffd54a;font-w
   }
   function vauChave(h) {
     var s = vauSemAcento(h).replace(/[^a-z0-9]/g, '');
-    if (/^(mes|competencia|comp|month|data|periodo)$/.test(s)) return 'mes';
+    if (/^(mes|competencia|comp|month|data|periodo|mesano|anomes|mesreferencia|mesref|referencia|ref|competenciamesano|anomesreferencia)$/.test(s)) return 'mes';
     if (/^(uf|estado|sigla)$/.test(s)) return 'uf';
     if (/^(destinacao|dest|destino)$/.test(s)) return 'dest';
     if (/^(valor|vau|rm2|valorm2)$/.test(s)) return 'valor';
@@ -938,10 +938,13 @@ document.getElementById('b-vi-limpar').onclick=function(){ document.getElementBy
 document.getElementById('vi-txt').oninput=viLimpar;
 document.getElementById('vi-file').onchange=function(ev){ var f=ev.target.files[0]; if(!f) return; if(f.size>3*1024*1024){ toast('Arquivo acima de 3 MB'); return; }
   var r=new FileReader(); r.onload=function(){ document.getElementById('vi-txt').value=String(r.result||''); viAnalisar(); }; r.onerror=function(){ toast('Não foi possível ler o arquivo'); }; r.readAsText(f,'utf-8'); };
-document.getElementById('b-vi-aplicar').onclick=function(){ if(!VI) return; var n=0;
-  Object.keys(VI.reg).forEach(function(m){ Object.keys(VI.reg[m]).forEach(function(u){ tables.custom[m]=tables.custom[m]||{}; tables.custom[m][u]=Object.assign(tables.custom[m][u]||{},VI.reg[m][u]); n+=Object.keys(VI.reg[m][u]).length; }); });
-  lsSet(VAUC_KEY,JSON.stringify(tables.custom)); var tot=VI.nValores; viLimpar(); document.getElementById('vi-txt').value=''; document.getElementById('vi-file').value='';
-  renderVauCustom(); update(); toast(tot+' valores de VAU importados'); };
+document.getElementById('b-vi-aplicar').onclick=function(){ if(!VI) return; var gr=0, ja=0;
+  Object.keys(VI.reg).forEach(function(m){ Object.keys(VI.reg[m]).forEach(function(u){ Object.keys(VI.reg[m][u]).forEach(function(d){
+    var v=VI.reg[m][u][d], o=tables.vau[m]&&tables.vau[m][u]&&tables.vau[m][u][d], c=tables.custom[m]&&tables.custom[m][u];
+    if(o!=null&&Math.abs(o-v)<0.005){ ja++; if(c&&c[d]!=null){ delete c[d]; if(!Object.keys(c).length) delete tables.custom[m][u]; if(!Object.keys(tables.custom[m]).length) delete tables.custom[m]; } return; }
+    tables.custom[m]=tables.custom[m]||{}; tables.custom[m][u]=tables.custom[m][u]||{}; tables.custom[m][u][d]=v; gr++; }); }); });
+  lsSet(VAUC_KEY,JSON.stringify(tables.custom)); viLimpar(); document.getElementById('vi-txt').value=''; document.getElementById('vi-file').value='';
+  renderVauCustom(); update(); toast(gr+' valor(es) novo(s) ou alterado(s) gravado(s); '+ja+' já constavam da série RFB'); };
 document.getElementById('b-vi-modelo').onclick=function(){ download('modelo-vau.csv','\uFEFFmes;uf;1;2;3;4;5;6;7\r\n2026-12;SP;;;;;;;\r\n','text/csv;charset=utf-8'); };
 document.getElementById('b-vi-export').onclick=function(){ if(!Object.keys(tables.custom).length){ toast('Nenhum cadastro personalizado para exportar'); return; } download('vau-personalizado-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(tables.custom,null,1)); };
 

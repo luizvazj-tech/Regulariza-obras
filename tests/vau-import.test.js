@@ -51,5 +51,10 @@ const sim = { datas: { dataAfericao: '2026-12-15' }, end: { uf: 'SP' } };
 const imp = P(JSON.stringify({ '2026-12': { SP: v7 } }));
 const got = E.vauFor('1', sim, { custom: imp.reg, vau: {}, anom: {} });
 t('vauFor usa o importado', got.v === 2000.5 && /personalizada/.test(got.src), got);
+// 14. Cabeçalho do CSV exportado da tabela RFB (vírgula, mes_ano, nomes_com_underscore, ordem diferente das destinações)
+r = P('mes_ano,uf,casa_popular,comercial_salas_lojas,conjunto_habitacional_popular,edificio_garagens,galpao_industrial,residencial_multifamiliar,residencial_unifamiliar\n2026-12,SP,1532.81,2713.72,1532.81,2713.72,1278.49,2383.86,2733.22\n');
+t('CSV mes_ano (vírgula) mapeia as 7 destinações', !r.erros.length && r.nValores === 7 && r.reg['2026-12'].SP['1'] === 2733.22 && r.reg['2026-12'].SP['5'] === 1532.81 && r.reg['2026-12'].SP['3'] === 2713.72 && r.reg['2026-12'].SP['4'] === 1278.49 && r.reg['2026-12'].SP['7'] === 2713.72, r.erros);
+// 15. Aliases do cabeçalho de competência
+['competencia', 'Mês/Ano', 'ano_mes', 'referencia'].forEach(h => { const x = P(h + ';uf;1;2;3;4;5;6;7\n2026-12;SP;2000;1800;1900;900;1100;1100;1900'); t('alias de cabeçalho: ' + h, !x.erros.length && x.nValores === 7, x.erros); });
 console.log(fail ? 'FALHAS: ' + fail : 'OK', '(' + ok + ' verificações aprovadas)');
 process.exit(fail ? 1 : 0);
