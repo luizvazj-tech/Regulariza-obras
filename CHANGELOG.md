@@ -3,9 +3,9 @@
 Registro de alterações do Simulador de Aferição de Obras – SERO (https://regulariza-obras.onrender.com/).
 
 ## 2026-12-02
+- **Nova funcionalidade (index.html):** importação de VAU por arquivo .json, .csv, .tsv ou .txt, ou por colagem do Excel, na aba Cadastro de VAU, com análise prévia (formato, quantidade, novos/iguais/divergentes da série RFB, erros por linha), aplicação confirmada, exportação dos cadastros em JSON e modelo CSV. Validação: competência, UF, destinação 1 a 7 e faixa de R$ 100 a R$ 20.000 por m². Parser no motor (`SeroEngine.parseVauImport`) e testes em `tests/vau-import.test.js` (17 verificações).
 - Primeira auditoria completa pelo padrão PAF-1 (`tests/auditoria/padrao.json`): nota global 8,53 (Bom, com ressalvas); 47 achados (4 Altos, 18 Médios, 15 Baixos, 10 Não verificados), registrados em `tests/auditoria/2026-12.json`.
 - Adicionados `tests/audit-engine.js`, `tests/audit-vau.js`, `tests/audit-ui.py` (Playwright + axe-core) e `tests/auditoria/pontuar.js` (`node tests/auditoria/pontuar.js AAAA-MM`).
-- Nenhuma alteração em `index.html`.
 
 ## 2026-11-18
 - Adicionada bateria de testes de regressão em `tests/` (`node tests/sero.test.js`, sem dependências): 34 verificações sobre os 7 exemplos reais embutidos (Memórias de Cálculo do Sero e Manual do Sero, item 34.2) e sobre a integridade da série VAU (27 UFs x 7 destinações, 2021-06 a 2026-11). Resultado: 34 ok, 0 falhas.

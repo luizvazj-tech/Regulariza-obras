@@ -183,9 +183,15 @@ table.rt td.l{text-align:left}table.rt td.r{text-align:right}
 <!-- ============ VAU ============ -->
 <section class="tabpane hid" id="tab-cad">
   <div class="card"><h2>Cadastro de VAU (R$/m²) – valores próprios</h2><div class="bd">
-    <p class="note">O simulador já traz a série oficial da Receita Federal (06/2021 a 11/2026, 27 UFs). Use este cadastro apenas para valores próprios ou competências futuras ainda não incluídas; os valores cadastrados prevalecem sobre a série embutida.</p><div class="okb" id="vau-cob"></div>
+    <p class="note">O simulador já traz a série oficial da Receita Federal (06/2021 a 11/2026, 27 UFs). Use este cadastro apenas para valores próprios ou competências futuras ainda não incluídas (digitando ou importando uma tabela/arquivo JSON); os valores cadastrados prevalecem sobre a série embutida.</p><div class="okb" id="vau-cob"></div>
     <div class="grid" id="vau-form"></div>
     <div class="rowact"><button class="btn pri" id="b-vau-save">Salvar valores</button><button class="btn" id="b-vau-load">Carregar valores existentes</button></div>
+    <h4>Importar tabela ou arquivo JSON de VAU</h4>
+    <p class="note">Aceita arquivo <b>.json</b>, <b>.csv</b>, <b>.tsv</b> ou <b>.txt</b>, ou a tabela colada diretamente do Excel. Formatos reconhecidos: (a) JSON no formato da série embutida {"2026-12":{"SP":[v1,…,v7]}} ou com valores por destinação; (b) JSON em lista de registros (mes, uf, d1…d7 ou destinacao e valor); (c) tabela com cabeçalho <code>mes;uf;1;2;3;4;5;6;7</code> (ou com os nomes das destinações), sem cabeçalho com 9 colunas, ou em formato longo <code>mes;uf;destinacao;valor</code>. Competência como AAAA-MM, MM/AAAA ou mmm/AAAA; decimal com vírgula ou ponto. Os valores importados ficam neste navegador e prevalecem sobre a série embutida.</p>
+    <div class="grid"><label class="f"><span>Arquivo (.json, .csv, .tsv ou .txt)</span><input type="file" id="vi-file" accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/plain"></label></div>
+    <label class="f"><span>Ou cole aqui a tabela ou o JSON</span><textarea id="vi-txt" rows="6" spellcheck="false" placeholder="mes;uf;1;2;3;4;5;6;7&#10;12/2026;SP;2.000,00;1.800,00;1.900,00;900,00;1.100,00;1.100,00;1.900,00"></textarea></label>
+    <div class="rowact"><button class="btn pri" id="b-vi-analisar">Analisar</button><button class="btn" id="b-vi-aplicar" disabled>Aplicar importação</button><button class="btn" id="b-vi-limpar">Limpar</button><button class="btn" id="b-vi-modelo">Baixar modelo CSV</button><button class="btn" id="b-vi-export">Exportar cadastros (JSON)</button></div>
+    <div id="vi-out" aria-live="polite"></div>
     <h4>Cadastros personalizados</h4><div id="vau-custom"></div>
     <h4>Consulta da tabela embutida</h4>
     <div class="grid"><label class="f"><span>Mês</span><select id="vq-mes"></select></label><label class="f"><span>UF</span><select id="vq-uf"></select></label></div>
@@ -475,8 +481,130 @@ table.rt td.l{text-align:left}table.rt td.r{text-align:right}
 
   function calcular(sim, tables) { return sim.mode === 'naopredial' ? calcNaoPredial(sim, tables) : calcPredial(sim, tables); }
 
+
+  /* ---------- importação de tabela VAU (JSON, CSV, TSV ou colagem do Excel) ---------- */
+  var VAU_MESES_PT = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
+  var VAU_UFS = ['AC','AL','AM','AP','BA','CE','DF','ES','GO','MA','MG','MS','MT','PA','PB','PE','PI','PR','RJ','RN','RO','RR','RS','SC','SE','SP','TO'];
+  function vauSemAcento(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
+  function vauNormMes(v) {
+    var s = vauSemAcento(v).replace(/\s+/g, ''), m;
+    if ((m = /^(\d{4})[-\/.](\d{1,2})(?:[-\/.]\d{1,2})?$/.exec(s))) return vauMes(+m[1], +m[2]);
+    if ((m = /^(\d{1,2})[-\/.](\d{4})$/.exec(s))) return vauMes(+m[2], +m[1]);
+    if ((m = /^([a-z]{3})[a-z]*[-\/.](\d{2}|\d{4})$/.exec(s)) && VAU_MESES_PT[m[1]]) return vauMes(m[2].length === 2 ? 2000 + +m[2] : +m[2], VAU_MESES_PT[m[1]]);
+    return null;
+  }
+  function vauMes(y, mo) { return (y >= 2000 && y <= 2100 && mo >= 1 && mo <= 12) ? y + '-' + (mo < 10 ? '0' : '') + mo : null; }
+  function vauDest(h) {
+    var s = vauSemAcento(h).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(), m;
+    if ((m = /^d?(?:est(?:inacao)?)? ?([1-7])$/.exec(s))) return m[1];
+    if (/unifamiliar/.test(s)) return '1';
+    if (/multifamiliar/.test(s)) return '2';
+    if (/comercial|sala|loja/.test(s)) return '3';
+    if (/galpao|industrial/.test(s)) return '4';
+    if (/conjunto/.test(s)) return '6';
+    if (/casa popular|popular/.test(s)) return '5';
+    if (/garage?[mn]/.test(s)) return '7';
+    return null;
+  }
+  function vauChave(h) {
+    var s = vauSemAcento(h).replace(/[^a-z0-9]/g, '');
+    if (/^(mes|competencia|comp|month|data|periodo)$/.test(s)) return 'mes';
+    if (/^(uf|estado|sigla)$/.test(s)) return 'uf';
+    if (/^(destinacao|dest|destino)$/.test(s)) return 'dest';
+    if (/^(valor|vau|rm2|valorm2)$/.test(s)) return 'valor';
+    return null;
+  }
+  function vauErr(R, msg) { if (R.erros.indexOf(msg) < 0) R.erros.push(msg); }
+  function vauPush(R, mes, uf, dest, val, ref) {
+    var m = vauNormMes(mes); uf = String(uf == null ? '' : uf).trim().toUpperCase();
+    if (!m) { vauErr(R, ref + ': competência inválida (' + String(mes) + '); use AAAA-MM ou MM/AAAA.'); return; }
+    if (VAU_UFS.indexOf(uf) < 0) { vauErr(R, ref + ': UF inválida (' + uf + ').'); return; }
+    if (!/^[1-7]$/.test(String(dest))) { vauErr(R, ref + ': destinação inválida (' + String(dest) + '); use 1 a 7.'); return; }
+    if (val === '' || val == null) return;
+    var raw = typeof val === 'number' ? val : num(val);
+    if (!(raw > 0)) { vauErr(R, ref + ': valor não numérico ou não positivo (' + String(val) + ') em ' + m + '/' + uf + ' destinação ' + dest + '.'); return; }
+    if (raw < 100 || raw > 20000) { vauErr(R, ref + ': valor fora da faixa plausível de R$ 100 a R$ 20.000 por m² (' + String(val) + ') em ' + m + '/' + uf + ' destinação ' + dest + '.'); return; }
+    var v = r2(raw);
+    R.reg[m] = R.reg[m] || {}; R.reg[m][uf] = R.reg[m][uf] || {};
+    if (R.reg[m][uf][dest] != null && R.reg[m][uf][dest] !== v) R.avisos.push(ref + ': valor repetido para ' + m + '/' + uf + ' destinação ' + dest + '; prevalece o último.');
+    R.reg[m][uf][dest] = v; R.nValores++;
+  }
+  function vauDeLinha(R, mes, uf, vals, ref) { // vals: array de 7 ou objeto por destinação
+    if (Array.isArray(vals)) {
+      if (vals.length !== 7) { R.erros.push(ref + ': esperados 7 valores por UF (destinações 1 a 7); recebidos ' + vals.length + '.'); return; }
+      vals.forEach(function (v, i) { vauPush(R, mes, uf, String(i + 1), v, ref); });
+    } else if (vals && typeof vals === 'object') {
+      Object.keys(vals).forEach(function (k) { var d = vauDest(k); if (!d) { R.erros.push(ref + ': destinação desconhecida (' + k + ').'); return; } vauPush(R, mes, uf, d, vals[k], ref); });
+    } else R.erros.push(ref + ': formato de valores não reconhecido.');
+  }
+  function vauDeRegistro(R, o, ref) { // objeto plano: mes, uf e (d1..d7 | destinacao+valor)
+    var k = {}, dests = {}, a;
+    Object.keys(o).forEach(function (n) { var c = vauChave(n); if (c) k[c] = o[n]; else { var d = vauDest(n); if (d) dests[d] = o[n]; } });
+    if (k.mes == null || k.uf == null) { R.erros.push(ref + ': informe competência (mes) e uf.'); return; }
+    if (k.dest != null && k.valor != null) { var dd = vauDest(k.dest); if (!dd) { R.erros.push(ref + ': destinação inválida (' + k.dest + ').'); return; } vauPush(R, k.mes, k.uf, dd, k.valor, ref); return; }
+    a = Object.keys(dests); if (!a.length) { R.erros.push(ref + ': nenhum valor de destinação encontrado.'); return; }
+    a.forEach(function (d) { vauPush(R, k.mes, k.uf, d, dests[d], ref); });
+  }
+  function vauJson(R, j) {
+    if (j && !Array.isArray(j) && typeof j === 'object') {
+      var ks = Object.keys(j);
+      if (ks.length <= 3 && ks.some(function (x) { return /^(vau|serie|custom|dados|tabela|registros|itens)$/i.test(x) && j[x] && typeof j[x] === 'object'; })) {
+        var w = ks.filter(function (x) { return /^(vau|serie|custom|dados|tabela|registros|itens)$/i.test(x) && j[x] && typeof j[x] === 'object'; })[0]; return vauJson(R, j[w]);
+      }
+    }
+    if (Array.isArray(j)) { j.forEach(function (o, i) { if (o && typeof o === 'object' && !Array.isArray(o)) vauDeRegistro(R, o, 'Item ' + (i + 1)); else R.erros.push('Item ' + (i + 1) + ': não é um registro.'); }); return; }
+    if (!j || typeof j !== 'object') { R.erros.push('O JSON deve ser um objeto por competência ou uma lista de registros.'); return; }
+    Object.keys(j).forEach(function (m) {
+      var ufs = j[m];
+      if (!ufs || typeof ufs !== 'object' || Array.isArray(ufs)) { R.erros.push('Competência ' + m + ': esperado um objeto por UF.'); return; }
+      Object.keys(ufs).forEach(function (u) { vauDeLinha(R, m, u, ufs[u], m + '/' + u); });
+    });
+  }
+  function vauSplit(line, d) {
+    if (d === '\t') return line.split('\t').map(function (x) { return x.trim(); });
+    var out = [], cur = '', q = false, i, c;
+    for (i = 0; i < line.length; i++) { c = line[i]; if (c === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; } else if (c === d && !q) { out.push(cur.trim()); cur = ''; } else cur += c; }
+    out.push(cur.trim()); return out;
+  }
+  function vauTabela(R, text) {
+    var linhas = text.split(/\r?\n/).filter(function (l) { return l.trim() !== ''; });
+    if (!linhas.length) { R.erros.push('Nenhum dado encontrado.'); return; }
+    var l0 = linhas[0], cnt = function (c) { return l0.split(c).length - 1; };
+    var d = cnt('\t') > 0 ? '\t' : cnt(';') > 0 ? ';' : ',';
+    var rows = linhas.map(function (l) { return vauSplit(l, d); });
+    var h = rows[0], temCab = !vauNormMes(h[0]) || h.some(function (x) { return vauChave(x) === 'uf'; });
+    var cols = null, ini = 0;
+    if (temCab) {
+      ini = 1; cols = { mes: -1, uf: -1, dest: -1, valor: -1, d: {} };
+      h.forEach(function (x, i) { var c = vauChave(x); if (c) cols[c] = i; else { var dd = vauDest(x); if (dd) cols.d[dd] = i; } });
+      if (cols.mes < 0 || cols.uf < 0) { R.erros.push('Cabeçalho sem as colunas de competência (mes) e uf.'); return; }
+      if (!(cols.dest >= 0 && cols.valor >= 0) && !Object.keys(cols.d).length) { R.erros.push('Cabeçalho sem colunas de valores: use 1 a 7 (ou os nomes das destinações) ou as colunas destinacao e valor.'); return; }
+    } else if (h.length >= 9) { cols = { mes: 0, uf: 1, dest: -1, valor: -1, d: { 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8 } }; }
+    else if (h.length === 4) { cols = { mes: 0, uf: 1, dest: 2, valor: 3, d: {} }; }
+    else { R.erros.push('Sem cabeçalho, use 9 colunas (mês, UF e destinações 1 a 7) ou 4 colunas (mês, UF, destinação, valor).'); return; }
+    if (d === ',' && rows.some(function (r) { return r.length > 12; })) R.avisos.push('Separador vírgula: use ponto como decimal ou prefira ponto e vírgula/tabulação.');
+    rows.slice(ini).forEach(function (r, i) {
+      var ref = 'Linha ' + (i + 1 + ini);
+      if (cols.dest >= 0 && cols.valor >= 0) { var dd = vauDest(r[cols.dest]); if (!dd) { R.erros.push(ref + ': destinação inválida (' + r[cols.dest] + ').'); return; } vauPush(R, r[cols.mes], r[cols.uf], dd, r[cols.valor], ref); }
+      else Object.keys(cols.d).forEach(function (k) { vauPush(R, r[cols.mes], r[cols.uf], k, r[cols.d[k]], ref); });
+    });
+  }
+  // Interpreta o texto importado. Retorna { reg: {AAAA-MM:{UF:{dest:valor}}}, erros, avisos, nValores, formato }
+  function parseVauImport(text) {
+    var R = { reg: {}, erros: [], avisos: [], nValores: 0, formato: '' };
+    var s = String(text == null ? '' : text).replace(/^﻿/, '').trim();
+    if (!s) { R.erros.push('Nenhum dado informado.'); return R; }
+    if (s[0] === '{' || s[0] === '[') {
+      var j; R.formato = 'JSON';
+      try { j = JSON.parse(s); } catch (e) { R.erros.push('JSON inválido: ' + e.message); return R; }
+      vauJson(R, j);
+    } else { R.formato = 'Tabela'; vauTabela(R, s); }
+    if (!R.nValores && !R.erros.length) R.erros.push('Nenhum valor de VAU encontrado.');
+    return R;
+  }
+
   var API = { calcular: calcular, calcPredial: calcPredial, calcNaoPredial: calcNaoPredial, r2: r2, r4: r4, num: num, numRaw: numRaw,
-    CATEGORIAS: CATEGORIAS, DESTINACOES: DESTINACOES, TIPOS: TIPOS, TIPO_AREA_COMPL: TIPO_AREA_COMPL, ALIQ_CR: ALIQ_CR, NP_TIPOS: NP_TIPOS, vauFor: vauFor, parseISO: parseISO, parseComp: parseComp, decadencia: decadencia, percEquiv: percEquiv };
+    CATEGORIAS: CATEGORIAS, DESTINACOES: DESTINACOES, TIPOS: TIPOS, TIPO_AREA_COMPL: TIPO_AREA_COMPL, ALIQ_CR: ALIQ_CR, NP_TIPOS: NP_TIPOS, vauFor: vauFor, parseVauImport: parseVauImport, parseISO: parseISO, parseComp: parseComp, decadencia: decadencia, percEquiv: percEquiv };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SeroEngine = API;
 })(typeof window !== 'undefined' ? window : this);
 
@@ -785,6 +913,35 @@ function renderVauCustom(){ var h='',c=tables.custom; Object.keys(c).sort().forE
 function delete_vau_custom(k){ var p=k.split('|'); if(tables.custom[p[0]]){ delete tables.custom[p[0]][p[1]]; if(!Object.keys(tables.custom[p[0]]).length) delete tables.custom[p[0]]; } lsSet(VAUC_KEY,JSON.stringify(tables.custom)); renderVauCustom(); update(); }
 document.getElementById('b-vau-save').onclick=function(){ var m=document.getElementById('vf-mes').value.trim(),u=document.getElementById('vf-uf').value; if(!/^\d{4}-\d{2}$/.test(m)){ toast('Informe o mês no formato AAAA-MM'); return; } var o={}; DESTORD.forEach(function(d){ var v=E.num(document.getElementById('vf-'+d).value); if(v>0) o[d]=v; }); if(!Object.keys(o).length){ toast('Informe ao menos um valor'); return; } tables.custom[m]=tables.custom[m]||{}; tables.custom[m][u]=Object.assign(tables.custom[m][u]||{},o); lsSet(VAUC_KEY,JSON.stringify(tables.custom)); renderVauCustom(); update(); toast('VAU cadastrado para '+m+'/'+u); };
 document.getElementById('b-vau-load').onclick=function(){ var m=document.getElementById('vf-mes').value.trim(),u=document.getElementById('vf-uf').value; var t=(tables.custom[m]&&tables.custom[m][u])||(tables.vau[m]&&tables.vau[m][u])||{}; DESTORD.forEach(function(d){ document.getElementById('vf-'+d).value=t[d]?n2(t[d]):''; }); };
+
+/* ---------- importação de VAU (arquivo, colagem) ---------- */
+var VI=null;
+function viLimpar(){ VI=null; document.getElementById('vi-out').innerHTML=''; document.getElementById('b-vi-aplicar').disabled=true; }
+function viAnalisar(){
+  var txt=document.getElementById('vi-txt').value, R=E.parseVauImport(txt), out=document.getElementById('vi-out'), btn=document.getElementById('b-vi-aplicar');
+  var nm=Object.keys(R.reg).sort(), nl=0, novo=0, igual=0, difere=0, subst=0, h='';
+  nm.forEach(function(m){ Object.keys(R.reg[m]).forEach(function(u){ nl++; Object.keys(R.reg[m][u]).forEach(function(d){
+    var v=R.reg[m][u][d], c=tables.custom[m]&&tables.custom[m][u]&&tables.custom[m][u][d], o=tables.vau[m]&&tables.vau[m][u]&&tables.vau[m][u][d];
+    if(c!=null&&c!==v) subst++; else if(o==null) novo++; else if(Math.abs(o-v)<0.005) igual++; else difere++; }); }); });
+  h+='<div class="'+(R.nValores&&!R.erros.length?'okb':'wrn')+'" role="status"><b>Formato: '+esc(R.formato||'—')+'.</b> '+R.nValores+' valor(es) válido(s) em '+nm.length+' competência(s) e '+nl+' linha(s) UF.';
+  if(R.nValores) h+='<br>Novos (sem valor na série RFB): '+novo+' · iguais à série RFB: '+igual+' · diferentes da série RFB: '+difere+' · substituem cadastro personalizado: '+subst+'.'+(nm.length?'<br>Período: '+nm[0]+(nm.length>1?' a '+nm[nm.length-1]:'')+'.':'');
+  h+='</div>';
+  if(difere) h+='<p class="note">Atenção: '+difere+' valor(es) divergem da série oficial embutida e passarão a prevalecer nas simulações. Confira a fonte (e-CAC, Sero &gt; Consultar Tabela VAU) antes de aplicar.</p>';
+  if(R.erros.length) h+='<p><b>'+R.erros.length+' erro(s) – estes valores não serão importados:</b></p><ul>'+R.erros.slice(0,15).map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+(R.erros.length>15?'<li>… e mais '+(R.erros.length-15)+'.</li>':'')+'</ul>';
+  if(R.avisos.length) h+='<ul>'+R.avisos.slice(0,5).map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>';
+  out.innerHTML=h; VI=R.nValores?R:null; btn.disabled=!VI;
+}
+document.getElementById('b-vi-analisar').onclick=viAnalisar;
+document.getElementById('b-vi-limpar').onclick=function(){ document.getElementById('vi-txt').value=''; document.getElementById('vi-file').value=''; viLimpar(); };
+document.getElementById('vi-txt').oninput=viLimpar;
+document.getElementById('vi-file').onchange=function(ev){ var f=ev.target.files[0]; if(!f) return; if(f.size>3*1024*1024){ toast('Arquivo acima de 3 MB'); return; }
+  var r=new FileReader(); r.onload=function(){ document.getElementById('vi-txt').value=String(r.result||''); viAnalisar(); }; r.onerror=function(){ toast('Não foi possível ler o arquivo'); }; r.readAsText(f,'utf-8'); };
+document.getElementById('b-vi-aplicar').onclick=function(){ if(!VI) return; var n=0;
+  Object.keys(VI.reg).forEach(function(m){ Object.keys(VI.reg[m]).forEach(function(u){ tables.custom[m]=tables.custom[m]||{}; tables.custom[m][u]=Object.assign(tables.custom[m][u]||{},VI.reg[m][u]); n+=Object.keys(VI.reg[m][u]).length; }); });
+  lsSet(VAUC_KEY,JSON.stringify(tables.custom)); var tot=VI.nValores; viLimpar(); document.getElementById('vi-txt').value=''; document.getElementById('vi-file').value='';
+  renderVauCustom(); update(); toast(tot+' valores de VAU importados'); };
+document.getElementById('b-vi-modelo').onclick=function(){ download('modelo-vau.csv','\uFEFFmes;uf;1;2;3;4;5;6;7\r\n2026-12;SP;;;;;;;\r\n','text/csv;charset=utf-8'); };
+document.getElementById('b-vi-export').onclick=function(){ if(!Object.keys(tables.custom).length){ toast('Nenhum cadastro personalizado para exportar'); return; } download('vau-personalizado-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(tables.custom,null,1)); };
 
 /* ---------- ajuda ---------- */
 document.getElementById('ajuda-txt').innerHTML=
