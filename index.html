@@ -346,6 +346,8 @@ header.top .btn.pri{background:#ffd54a;color:#0b3d91;border-color:#ffd54a;font-w
   }
 
   /* ---------- débito por CR e regimes (itens 23, 26.2, 26.4, 29.2) ---------- */
+  // Parcela da contribuição patronal mantida para o optante da CPRB (Lei 12.546/2011, arts. 9º-A e 9º-B), pelo ano da aferição
+  function parcelaPatCPRB(ano) { return ano >= 2028 ? 1 : ano === 2027 ? 0.75 : ano === 2026 ? 0.5 : ano === 2025 ? 0.25 : 0; }
   function debitos(rmtBase, cred, sim, fatorAjusteAplicado) {
     var pj = sim.resp.tipoPessoa !== 'PF', simples = sim.resp.tipoPessoa === 'PJS';
     var antes = {}, credCR = {}, apos = {}, dctf = {};
@@ -356,7 +358,13 @@ header.top .btn.pri{background:#ffd54a;color:#0b3d91;border-color:#ffd54a;font-w
     ALIQ_CR.forEach(function (c) { apos[c.k] = r2(antes[c.k] - credCR[c.k]); dctf[c.k] = apos[c.k]; });
     var motivos = [];
     if (simples) { ALIQ_CR.forEach(function (c) { if (c.terc) dctf[c.k] = 0; }); motivos.push('Optante pelo Simples Nacional: contribuições a terceiros dispensadas (item 26.4).'); }
-    if (sim.opts.desoneracao) { dctf.PAT = 0; motivos.push('Desoneração da folha (CPRB): contribuição patronal de 20% não é incluída na DCTFWeb (item 26.4).'); }
+    if (pj && sim.opts.desoneracao) {
+      var dA = parseISO(sim.datas.dataAfericao), ano = dA ? dA.y : 0, pc = parcelaPatCPRB(ano);
+      dctf.PAT = r2(apos.PAT * pc);
+      if (pc === 0) motivos.push('Desoneração da folha (CPRB): contribuição patronal de 20% não é incluída na DCTFWeb (item 26.4).');
+      else if (pc === 1) motivos.push('Desoneração da folha encerrada: a partir de 01/01/2028, a contribuição patronal é devida integralmente, inclusive nas obras não encerradas (Lei 12.546/2011, art. 9º-B).');
+      else motivos.push('Desoneração da folha (CPRB) em ' + ano + ': mantidos ' + (pc * 100) + '% da contribuição patronal, isto é, alíquota de ' + (pc * 20) + '% (Lei 12.546/2011, art. 9º-A). O Manual do Sero (08/2024) é anterior a essa regra: confira o valor no Sero antes de recolher.');
+    }
     var zera = false;
     if (pj && sim.opts.contabilidade === 'declaracao') { zera = true; motivos.push('Aferição por declaração de contabilidade regular: DCTFWeb gerada com valores zerados (item 26.2.1).'); }
     if (pj && sim.opts.semMO) { zera = true; motivos.push('Obra sem mão de obra remunerada (PJ com contabilidade regular): DCTFWeb zerada (item 26.2.1.1).'); }
@@ -736,7 +744,7 @@ function pjOpts(){
   if(S.resp.tipoPessoa!=='PF'){
     h+='<label class="f" style="max-width:520px"><span>Contabilidade regular da obra (item 26)</span><select data-p="opts.contabilidade"><option value="nao"'+(S.opts.contabilidade==='nao'?' selected':'')+'>Não possui / aferição indireta (calcula e paga)</option><option value="declaracao"'+(S.opts.contabilidade==='declaracao'?' selected':'')+'>Possui e aferiu por declaração de contabilidade regular (DCTFWeb zerada)</option></select></label>'+
       CK('Obra sem mão de obra remunerada, com contabilidade regular, nas hipóteses do item 26.2.1.1 (DCTFWeb zerada)','opts.semMO')+
-      CK('Opção/obrigatoriedade pela desoneração da folha (CPRB): PAT de 20% não entra na DCTFWeb (item 26.4)','opts.desoneracao');
+      CK('Opção/obrigatoriedade pela desoneração da folha (CPRB): patronal de 5% em 2025, 10% em 2026, 15% em 2027 e 20% desde 2028 (Lei 12.546/2011, arts. 9º-A e 9º-B)','opts.desoneracao');
     if(S.resp.tipoPessoa==='PJS') h+='<div class="note">Optante pelo Simples Nacional: contribuições a terceiros (FNDE, INCRA, SEBRAE, SESI, SENAI) dispensadas.</div>';
   } else h+='<div class="note">Pessoa física: aplica-se o fator social por categoria (item 19.4) e, em obra predial, o fator de ajuste (item 22).</div>';
   return h;
@@ -1005,7 +1013,7 @@ document.getElementById('b-vi-export').onclick=function(){ var n=Object.keys(tab
 document.getElementById('ajuda-txt').innerHTML=
 '<p><b>Passo a passo (obra predial, itens 15 a 23 do Manual):</b> (1) área principal × percentual de equivalência = área total para cálculo; áreas complementares cobertas × 50% e descobertas × 25%; (2) × VAU do mês da aferição, UF e destinação = Custo da Obra por Destinação (COD); (3) COD × percentual de mão de obra do tipo (alvenaria 20%; mista/madeira 15%; casa e conjunto popular 12%/7%) × percentual da categoria (nova/acréscimo 100%, reforma 35%, demolição 10%) × destinação (edifício de garagens 80%) × pré-moldado (30% se NFs ≥ 40% do COD) × fator social (só pessoa física: 20/40/55/70/90% conforme a área total da categoria) = RMT; (4) × percentual não decadente; (5) − crédito de concreto usinado (COD × % de uso na UF × aplicação por categoria × 5% × % não decadente); (6) − créditos de remuneração (eSocial/GFIP/GPS/ARO); (7) alíquotas por código de receita: PAT 20%, SEG 8%, GILRAT 3%, FNDE 2,5%, INCRA 0,2%, SEBRAE 0,6%, SESI 1,5%, SENAI 1,0% (36,8%); (8) créditos de CI/MEI abatem PAT (20%) e, para pessoa jurídica, SEG (11% do CI).</p>'+
 '<p><b>Obra não predial (itens 31 a 34):</b> RMT = soma dos gastos atualizados × percentual do tipo de documento/serviço (40%, 20% ou 40% para nota fiscal/contrato; 4% a 20% para medição/contrato). Seguem decadência, créditos e alíquotas.</p>'+
-'<p><b>Regimes:</b> Simples Nacional – terceiros zerados; desoneração – PAT fora da DCTFWeb; pessoa jurídica com contabilidade regular por declaração – DCTFWeb zerada; fator de ajuste (pessoa física, predial) – DCTFWeb zerada quando houver entrega ininterrupta de DCTFWeb e créditos ≥ 50% (área até 350 m²) ou 70% (acima) da RMT não decadente.</p>'+
+'<p><b>Regimes:</b> Simples Nacional – terceiros zerados; desoneração – PAT fora da DCTFWeb até 2024 e, pelo ano da aferição, com 25% (2025), 50% (2026), 75% (2027) e 100% (desde 2028) da alíquota (Lei 12.546/2011, arts. 9º-A e 9º-B); pessoa jurídica com contabilidade regular por declaração – DCTFWeb zerada; fator de ajuste (pessoa física, predial) – DCTFWeb zerada quando houver entrega ininterrupta de DCTFWeb e créditos ≥ 50% (área até 350 m²) ou 70% (acima) da RMT não decadente.</p>'+
 '<p><b>Decadência:</b> contam-se as competências de cada mês entre o início da obra e o fim do período de aferição; é decadente a competência cujo ano seja igual ou anterior ao ano da aferição menos 6 (ex.: aferição em 2025 → competências até 12/2019). Percentual não decadente = meses não decadentes ÷ meses da obra (4 casas).</p>'+
 '<p><b>O que o simulador não faz:</b> aferição de parte da obra ou com área já aferida, consórcio, transferência de responsabilidade, créditos de autos de infração (AIOP), créditos de DCTFWeb de aferição anterior e de eSocial afetados por processo, nem a busca automática da taxa Selic. Informe a taxa de correção de cada crédito/nota como aparece no Sero. A obra com mais de uma inscrição no CNO deve ser simulada separadamente.</p>'+
 '<p><b>VAU:</b> série da Receita Federal (e-CAC › Sero › Consultar Tabela VAU), competências 06/2021 a 12/2026, extraída em 28/12/2026. A fonte marca como divergentes, em 01/2026, as linhas de MS (repete MT), RR (repete AC) e AP (repete PA); o simulador sinaliza esses valores e recomenda conferência no Sero. A série foi cruzada, sem diferença, com os VAUs dos relatórios reais de aferição e com a planilha de origem.</p>'+

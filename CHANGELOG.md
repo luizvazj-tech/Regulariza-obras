@@ -3,6 +3,7 @@
 Registro de alterações do Simulador de Aferição de Obras – SERO (https://regulariza-obras.onrender.com/).
 
 ## 2026-12-28
+- **Desoneração (CPRB):** a contribuição patronal deixou de ser zerada a partir de 2025. Pelo ano da aferição, mantêm-se 25% (2025), 50% (2026), 75% (2027) e 100% (desde 2028) da alíquota de 20%, conforme a Lei 12.546/2011, arts. 9º-A e 9º-B. O resultado traz aviso de conferência, pois o Manual do Sero disponível (08/2024) é anterior à Lei 14.973/2024. Trata do achado M1-07.
 - **Série VAU:** incluída a competência 12/2026 (27 UFs x 7 destinações, 189 valores), a partir da planilha extraída do Sero em 28/12/2026. As 66 competências anteriores da planilha coincidem com a série embutida. Resolve o achado M3-01 da auditoria de 12/2026. Testes: 36 verificações.
 
 ## 2026-12-02

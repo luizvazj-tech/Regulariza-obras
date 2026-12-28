@@ -19,4 +19,7 @@ eq('Série VAU íntegra (27 UFs x 7 destinações, valores > 0)',bad,0);
 const ms=Object.keys(SERIE).sort();eq('Série VAU primeira competência 2021-06',ms[0]==='2021-06'?1:0,1);eq('Série VAU última competência 2026-12',ms[ms.length-1]==='2026-12'?1:0,1);
 eq('VAU 12/2026, PR, unifamiliar (Sero, 28/12/2026)',SERIE['2026-12'].PR[0],3374.53);
 const dez=JSON.parse(JSON.stringify(EXEMPLOS[0].sim));dez.datas.dataAfericao='2026-12-28';eq('Aferição de 12/2026 encontra o VAU',E.calcular(dez,tables).erros.filter(x=>/VAU/.test(x)).length,0);
+// Desoneração (CPRB): parcela da patronal mantida por ano da aferição (Lei 12.546/2011, arts. 9º-A e 9º-B)
+[['2024-12-15',0],['2025-08-13',.25],['2026-12-28',.5],['2027-02-10',.75],['2028-01-10',1]].forEach(([d,p])=>{const s=JSON.parse(JSON.stringify(EXEMPLOS[0].sim));s.resp.tipoPessoa='PJ';s.datas.dataAfericao=d;s.datas.fimPeriodo='2024-11-30';s.vauManual={'1':2700};const a=E.calcular(s,tables).deb;s.opts.desoneracao=true;const b=E.calcular(s,tables).deb;eq('CPRB '+d.slice(0,4)+': patronal mantida',b.dctf.PAT,Math.round(a.dctf.PAT*p*100)/100);eq('CPRB '+d.slice(0,4)+': demais contribuições iguais',b.total-b.dctf.PAT,a.total-a.dctf.PAT);});
+{const s=JSON.parse(JSON.stringify(EXEMPLOS[0].sim));const a=E.calcular(s,tables).deb.total;s.opts.desoneracao=true;eq('Pessoa física não tem CPRB',E.calcular(s,tables).deb.total,a);}
 console.log('\n'+ok+' ok, '+fail+' falha(s)');process.exit(fail?1:0);
