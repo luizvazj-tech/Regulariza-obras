@@ -16,5 +16,7 @@ R.forEach((r,i)=>{eq('Ex'+(i+1)+' sem erros de validação',r.erros.length,0)});
 // Integridade da série VAU: 27 UFs x 7 destinações em todas as competências
 let bad=0;Object.keys(SERIE).forEach(m=>{const ufs=Object.keys(SERIE[m]);if(ufs.length!==27)bad++;ufs.forEach(u=>{if(SERIE[m][u].length!==7||SERIE[m][u].some(v=>!(v>0)))bad++;});});
 eq('Série VAU íntegra (27 UFs x 7 destinações, valores > 0)',bad,0);
-const ms=Object.keys(SERIE).sort();eq('Série VAU primeira competência 2021-06',ms[0]==='2021-06'?1:0,1);eq('Série VAU última competência 2026-11',ms[ms.length-1]==='2026-11'?1:0,1);
+const ms=Object.keys(SERIE).sort();eq('Série VAU primeira competência 2021-06',ms[0]==='2021-06'?1:0,1);eq('Série VAU última competência 2026-12',ms[ms.length-1]==='2026-12'?1:0,1);
+eq('VAU 12/2026, PR, unifamiliar (Sero, 28/12/2026)',SERIE['2026-12'].PR[0],3374.53);
+const dez=JSON.parse(JSON.stringify(EXEMPLOS[0].sim));dez.datas.dataAfericao='2026-12-28';eq('Aferição de 12/2026 encontra o VAU',E.calcular(dez,tables).erros.filter(x=>/VAU/.test(x)).length,0);
 console.log('\n'+ok+' ok, '+fail+' falha(s)');process.exit(fail?1:0);

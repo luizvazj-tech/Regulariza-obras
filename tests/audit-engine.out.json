@@ -1,0 +1,30 @@
+{
+ "ok": 26,
+ "achados": [
+  {
+   "id": "A10",
+   "desc": "categoria inexistente gera erro",
+   "detalhe": "rmt=1242.39 bad="
+  },
+  {
+   "id": "A11",
+   "desc": "tipo construtivo inexistente gera erro",
+   "detalhe": "rmt=146687.38"
+  },
+  {
+   "id": "A12",
+   "desc": "competência de crédito inválida (13/2025) é sinalizada",
+   "detalhe": "rmtFinal=190082.84 avisos=[]"
+  },
+  {
+   "id": "A13",
+   "desc": "crédito de remuneração negativo é rejeitado",
+   "detalhe": "rmtFinal=196082.84 rmtAposConc=191082.84"
+  },
+  {
+   "id": "A15",
+   "desc": "ausência de percentual de concreto gera um único aviso",
+   "detalhe": "2 avisos repetidos"
+  }
+ ]
+}

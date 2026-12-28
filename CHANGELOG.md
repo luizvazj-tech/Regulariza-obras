@@ -2,6 +2,9 @@
 
 Registro de alterações do Simulador de Aferição de Obras – SERO (https://regulariza-obras.onrender.com/).
 
+## 2026-12-28
+- **Série VAU:** incluída a competência 12/2026 (27 UFs x 7 destinações, 189 valores), a partir da planilha extraída do Sero em 28/12/2026. As 66 competências anteriores da planilha coincidem com a série embutida. Resolve o achado M3-01 da auditoria de 12/2026. Testes: 36 verificações.
+
 ## 2026-12-02
 - **Nova funcionalidade (index.html):** importação de VAU por arquivo .json, .csv, .tsv ou .txt, ou por colagem do Excel, na aba Cadastro de VAU, com análise prévia (formato, quantidade, novos/iguais/divergentes da série RFB, erros por linha), aplicação confirmada, exportação dos cadastros em JSON e modelo CSV. Validação: competência, UF, destinação 1 a 7 e faixa de R$ 100 a R$ 20.000 por m². Parser no motor (`SeroEngine.parseVauImport`) e testes em `tests/vau-import.test.js` (17 verificações).
 - **Feedback das ações (importação e cadastro de VAU):** cada botão confirma o clique (estado "Analisando…/Aplicando…" com indicador), e um painel permanente informa o resultado com ícone, horário e detalhes: arquivo recebido, análise válida ou com erros, importação recusada (nada gravado), importação concluída e verificada por leitura do armazenamento, falha de armazenamento (valores só na sessão), exportação/modelo gerados. Avisos (toast) coloridos por tipo. O botão "Aplicar importação" explica quando está desabilitado. A cobertura da tabela passou a listar os cadastros personalizados. Botões com realce ao clicar e ao focar pelo teclado.
