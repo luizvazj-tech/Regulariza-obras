@@ -348,6 +348,8 @@ header.top .btn.pri{background:#ffd54a;color:#0b3d91;border-color:#ffd54a;font-w
   /* ---------- débito por CR e regimes (itens 23, 26.2, 26.4, 29.2) ---------- */
   // Parcela da contribuição patronal mantida para o optante da CPRB (Lei 12.546/2011, arts. 9º-A e 9º-B), pelo ano da aferição
   function parcelaPatCPRB(ano) { return ano >= 2028 ? 1 : ano === 2027 ? 0.75 : ano === 2026 ? 0.5 : ano === 2025 ? 0.25 : 0; }
+  // Fator de ajuste (IN RFB 2.021/2021, art. 33): extinto em 01/01/2027 pela IN RFB 2.349/2026. Critério adotado: data da aferição.
+  function fatorAjusteExtinto(d) { return !!d && d.y >= 2027; }
   function debitos(rmtBase, cred, sim, fatorAjusteAplicado) {
     var pj = sim.resp.tipoPessoa !== 'PF', simples = sim.resp.tipoPessoa === 'PJS';
     var antes = {}, credCR = {}, apos = {}, dctf = {};
@@ -466,13 +468,19 @@ header.top .btn.pri{background:#ffd54a;color:#0b3d91;border-color:#ffd54a;font-w
     // fator de ajuste (item 22) – somente obra predial de pessoa física
     var areaTotal = 0; linhas.forEach(function (l) { areaTotal += l.area; });
     R.areaProjeto = areaTotal;
-    R.fa = { aplicavel: pf, min: areaTotal > 350 ? 0.70 : 0.50, entrega: !!sim.opts.entregaDCTF, pct: R.rmtNao > 0 ? R.cred.totAll / R.rmtNao : 0, aplicado: false, motivo: '' };
+    var faExt = fatorAjusteExtinto(dAf);
+    R.fa = { aplicavel: pf && !faExt, extinto: pf && faExt, min: areaTotal > 350 ? 0.70 : 0.50, entrega: !!sim.opts.entregaDCTF, pct: R.rmtNao > 0 ? R.cred.totAll / R.rmtNao : 0, aplicado: false, motivo: '' };
     if (pf) {
       var okPct = R.fa.pct >= R.fa.min, okEnt = R.fa.entrega;
-      R.fa.aplicado = okPct && okEnt;
-      R.fa.motivo = R.fa.aplicado ? 'Sim' : (!okEnt && !okPct ? 'Não (Percentual calculado inferior ao mínimo esperado e não houve entrega ininterrupta de DCTFWeb)' : (!okEnt ? 'Não (Entrega ininterrupta não atendida)' : 'Não (Percentual calculado inferior ao mínimo esperado)'));
+      R.fa.atingiria = okPct && okEnt; // requisitos do antigo art. 33
+      R.fa.aplicado = R.fa.atingiria && !faExt;
+      R.fa.motivo = faExt ? 'Não (fator de ajuste extinto a partir de 01/01/2027 – IN RFB nº 2.349/2026)' : R.fa.aplicado ? 'Sim' : (!okEnt && !okPct ? 'Não (Percentual calculado inferior ao mínimo esperado e não houve entrega ininterrupta de DCTFWeb)' : (!okEnt ? 'Não (Entrega ininterrupta não atendida)' : 'Não (Percentual calculado inferior ao mínimo esperado)'));
     }
     R.deb = debitos(R.rmtFinal, R.cred, sim, R.fa.aplicado);
+    if (R.fa.atingiria && !sim.opts.casaPopularFin) {
+      if (faExt && R.deb.total > 0) R.avisos.push('Os requisitos do antigo fator de ajuste foram atingidos, mas a dispensa não existe mais para aferições a partir de 01/01/2027 (IN RFB nº 2.349/2026, que revogou o art. 33 da IN RFB nº 2.021/2021). O saldo apurado é devido. Obra executada antes de 2027: não localizamos regra de transição; confira o texto no Diário Oficial e o resultado no Sero.');
+      else if (R.fa.aplicado) { var semFA = debitos(R.rmtFinal, R.cred, sim, false).total; if (semFA > 0) R.avisos.push('O resultado zerado depende do fator de ajuste, que só vale para aferição concluída até 31/12/2026. Sem ele, o débito desta simulação seria de R$ ' + semFA.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '. Para aferição em 2027, altere a data da aferição e recalcule.'); }
+    }
     return R;
   }
 
@@ -722,7 +730,7 @@ function renderForm(){
 
     h+='<div class="card"><h2>7. Regime, concreto usinado e declarações</h2><div class="bd">'+
       CK('Foi utilizado concreto usinado, massa asfáltica ou argamassa usinada (crédito do item 21.5)','opts.concreto')+
-      (S.resp.tipoPessoa==='PF'?CK('Houve entrega ininterrupta de DCTFWeb no período da obra (item 22.1 – define o fator de ajuste)','opts.entregaDCTF')+CK('Casa popular com recursos do sistema financeiro e sem mão de obra remunerada (DCTFWeb sem débito – item 29.2)','opts.casaPopularFin'):'')+
+      (S.resp.tipoPessoa==='PF'?CK('Houve entrega ininterrupta de DCTFWeb no período da obra (item 22.1 – define o fator de ajuste, só para aferições até 31/12/2026)','opts.entregaDCTF')+CK('Casa popular com recursos do sistema financeiro e sem mão de obra remunerada (DCTFWeb sem débito – item 29.2)','opts.casaPopularFin'):'')+
       pjOpts()+'</div></div>';
 
     h+='<div class="card"><h2>8. Notas fiscais de pré-moldados / pré-fabricados <span class="pill">opcional</span></h2><div class="bd">'+nfCard()+'</div></div>';
@@ -746,7 +754,7 @@ function pjOpts(){
       CK('Obra sem mão de obra remunerada, com contabilidade regular, nas hipóteses do item 26.2.1.1 (DCTFWeb zerada)','opts.semMO')+
       CK('Opção/obrigatoriedade pela desoneração da folha (CPRB): patronal de 5% em 2025, 10% em 2026, 15% em 2027 e 20% desde 2028 (Lei 12.546/2011, arts. 9º-A e 9º-B)','opts.desoneracao');
     if(S.resp.tipoPessoa==='PJS') h+='<div class="note">Optante pelo Simples Nacional: contribuições a terceiros (FNDE, INCRA, SEBRAE, SESI, SENAI) dispensadas.</div>';
-  } else h+='<div class="note">Pessoa física: aplica-se o fator social por categoria (item 19.4) e, em obra predial, o fator de ajuste (item 22).</div>';
+  } else h+='<div class="note">Pessoa física: aplica-se o fator social por categoria (item 19.4) e, em obra predial aferida até 31/12/2026, o fator de ajuste (item 22). Nas aferições a partir de 01/01/2027 o fator de ajuste está extinto (IN RFB nº 2.349/2026): os créditos reduzem o saldo, mas não o dispensam.</div>';
   return h;
 }
 function nfCard(){
@@ -810,7 +818,7 @@ function renderSummary(){
   var b=document.getElementById('sumbar'); if(!b) return; var h='';
   if(R.erros&&R.erros.length&&!R.deb){ h='<div style="flex:1">'+R.erros.map(function(x){ return '<div class="err">'+esc(x)+'</div>'; }).join('')+'</div>'; }
   else { h+=kv('RMT total devida',brl(R.rmtTotal))+kv('RMT não decadente',brl(R.rmtNao))+(R.concreto&&R.concreto.usou?kv('Crédito concreto usinado',brl(R.concreto.total)):'')+kv('RMT após créditos',brl(R.rmtFinal))+kv('DÉBITO (DCTFWeb)',brl(R.deb.total));
-    var m=[]; if(R.avisos&&R.avisos.length) R.avisos.forEach(function(x){ m.push('<div class="wrn">'+esc(x)+'</div>'); }); if(R.deb.motivos.length) m.push('<div class="okb">'+R.deb.motivos.map(esc).join('<br>')+'</div>'); if(R.fa&&R.fa.aplicavel) m.push('<div class="note">Fator de ajuste: créditos/RMT não decadente = <b>'+pc(R.fa.pct)+'</b> (mínimo '+pc(R.fa.min)+') → '+esc(R.fa.motivo)+'</div>');
+    var m=[]; if(R.avisos&&R.avisos.length) R.avisos.forEach(function(x){ m.push('<div class="wrn">'+esc(x)+'</div>'); }); if(R.deb.motivos.length) m.push('<div class="okb">'+R.deb.motivos.map(esc).join('<br>')+'</div>'); if(R.fa&&R.fa.aplicavel) m.push('<div class="note">Fator de ajuste: créditos/RMT não decadente = <b>'+pc(R.fa.pct)+'</b> (mínimo '+pc(R.fa.min)+') → '+esc(R.fa.motivo)+'</div>'); if(R.fa&&R.fa.extinto) m.push('<div class="note">Fator de ajuste extinto para aferições a partir de 01/01/2027 (IN RFB nº 2.349/2026). Os créditos somam <b>'+pc(R.fa.pct)+'</b> da RMT não decadente e apenas reduzem o saldo.</div>');
     h+='<div style="flex-basis:100%">'+m.join('')+'</div>'; }
   b.innerHTML=h;
 }
@@ -838,7 +846,7 @@ function renderReport(){
     var comp=r.linhas.filter(function(l){ return l.kind==='C'; });
     if(comp.length) h+='<h3 class="rs">Áreas Complementares</h3>'+T(['Categoria','Destinação','Tipo de Obra','Tipo de Área','Área Coberta','Área Descoberta','Área Total'],comp.map(function(l){ return [esc(CATM[l.cat]),esc(DESTM[l.dest]),esc(TIPM[l.tipo]),esc(l.rot),m2(l.cob),m2(l.desc),m2(l.area)]; }));
     h+='<h3 class="rs">Dados da Aferição</h3>'+G(dados);
-    h+='<h3 class="rs">RMT por aferição indireta</h3>'+G([['Percentual a Aferir','100,00%'],pf?['Fator de Ajuste Utilizado',pc(r.fa.min)]:['','']]);
+    h+='<h3 class="rs">RMT por aferição indireta</h3>'+G([['Percentual a Aferir','100,00%'],pf?['Fator de Ajuste Utilizado',r.fa.extinto?'Extinto (IN RFB nº 2.349/2026)':pc(r.fa.min)]:['','']]);
     var P=r.linhas.filter(function(l){ return l.kind==='P'; });
     h+='<h4 class="rs2">Áreas da obra</h4>'+T(['Identificação da Área','Área total','Área total aferida','Área total aferida para cálculo','Área em aferição','Área total em Aferição'],r.linhas.map(function(l){ return [ident(l),m2(l.area),m2(0),m2(0),m2(l.area),m2(l.area)]; }));
     h+='<h4 class="rs2">Índice de equivalência de áreas principais aplicado a cada área</h4>'+T(['Identificação da Área','Área total','Área total aferida para cálculo','Área total em aferição','Percentual de equivalência','Área total para cálculo'],P.map(function(l){ return [ident(l),m2(l.area),m2(0),m2(l.area),pc(l.pe),m2(l.areaCalc)]; }));
@@ -861,6 +869,7 @@ function renderReport(){
   h+=G([['Meses da obra',r.dec.meses],['Meses decadentes',r.dec.decadentes],['Meses não decadentes',r.dec.naoDecadentes],['','']]);
   if(r.cred.linhas.length){ h+='<h3 class="rs">Créditos da obra</h3>'+T(['Utilização','Competência','Origem do crédito','Valor original','Taxa de correção monetária','Valor atualizado'],r.cred.linhas.map(function(c){ return [c.decadente?'Não permitida (decadente)':'Permitida',esc(c.comp),({EMP:'Remuneração de mão de obra (empregados)',OUTRO:'Outros créditos de remuneração',CI:'Contribuinte individual',MEI:'Microempreendedor individual'})[c.origem],brl(c.valor),pc(c.taxa/100),brl(c.atual)]; })); }
   if(r.tipo==='predial'&&r.fa.aplicavel){ h+='<h3 class="rs">Informações sobre Fator de Ajuste</h3>'+G([['Houve entrega ininterrupta de DCTFWeb?',r.fa.entrega?'Sim':'Não'],['Percentual mínimo para aplicação do Fator de ajuste',pc(r.fa.min)],['Percentual calculado (Créditos/RMT não decadente)',pc(r.fa.pct)],['Fator ajuste foi aplicado?',esc(r.fa.motivo)]]); }
+  if(r.tipo==='predial'&&r.fa.extinto){ h+='<h3 class="rs">Informações sobre Fator de Ajuste</h3>'+G([['Fator ajuste foi aplicado?',esc(r.fa.motivo)],['Percentual calculado (Créditos/RMT não decadente)',pc(r.fa.pct)]]); }
   if(r.tipo==='predial'&&r.concreto.usou){ h+='<h3 class="rs">Abatimento de créditos</h3><h4 class="rs2"><b>Abatimento na Remuneração por uso de concreto usinado, massa asfáltica e argamassa usinada</b></h4>'+T(['Identificação da Área','Área','Custo','Percentual de uso por UF','Percentual de aplicação','Percentual de ajuste','Remuneração por uso de concreto usinado, massa asfáltica e argamassa usinada'],r.concreto.linhas.map(function(c){ return [ident(c.l),m2(c.l.area),brl(c.l.cod),pc(c.up),pc(c.ap),'5%',brl(c.cred)]; }));
     h+=G([['Remuneração antes do abatimento',brl(r.rmtNao)],['Total de abatimentos (período não decadente)',brl(r.concreto.total)],['Remuneração após abatimento',brl(r.rmtAposConc)],['','']]); }
   if(r.cred.linhas.length){ h+=G([['Remuneração antes do abatimento dos créditos',brl(r.rmtAposConc)],['Total de créditos abatidos (exceto CI e MEI)',brl(r.cred.totEmp)],['Total de créditos CI e MEI (abatidos por CR)',brl(r.cred.totCI+r.cred.totMEI)],['Remuneração após abatimento dos créditos',brl(r.rmtFinal)]]); }
@@ -1013,7 +1022,8 @@ document.getElementById('b-vi-export').onclick=function(){ var n=Object.keys(tab
 document.getElementById('ajuda-txt').innerHTML=
 '<p><b>Passo a passo (obra predial, itens 15 a 23 do Manual):</b> (1) área principal × percentual de equivalência = área total para cálculo; áreas complementares cobertas × 50% e descobertas × 25%; (2) × VAU do mês da aferição, UF e destinação = Custo da Obra por Destinação (COD); (3) COD × percentual de mão de obra do tipo (alvenaria 20%; mista/madeira 15%; casa e conjunto popular 12%/7%) × percentual da categoria (nova/acréscimo 100%, reforma 35%, demolição 10%) × destinação (edifício de garagens 80%) × pré-moldado (30% se NFs ≥ 40% do COD) × fator social (só pessoa física: 20/40/55/70/90% conforme a área total da categoria) = RMT; (4) × percentual não decadente; (5) − crédito de concreto usinado (COD × % de uso na UF × aplicação por categoria × 5% × % não decadente); (6) − créditos de remuneração (eSocial/GFIP/GPS/ARO); (7) alíquotas por código de receita: PAT 20%, SEG 8%, GILRAT 3%, FNDE 2,5%, INCRA 0,2%, SEBRAE 0,6%, SESI 1,5%, SENAI 1,0% (36,8%); (8) créditos de CI/MEI abatem PAT (20%) e, para pessoa jurídica, SEG (11% do CI).</p>'+
 '<p><b>Obra não predial (itens 31 a 34):</b> RMT = soma dos gastos atualizados × percentual do tipo de documento/serviço (40%, 20% ou 40% para nota fiscal/contrato; 4% a 20% para medição/contrato). Seguem decadência, créditos e alíquotas.</p>'+
-'<p><b>Regimes:</b> Simples Nacional – terceiros zerados; desoneração – PAT fora da DCTFWeb até 2024 e, pelo ano da aferição, com 25% (2025), 50% (2026), 75% (2027) e 100% (desde 2028) da alíquota (Lei 12.546/2011, arts. 9º-A e 9º-B); pessoa jurídica com contabilidade regular por declaração – DCTFWeb zerada; fator de ajuste (pessoa física, predial) – DCTFWeb zerada quando houver entrega ininterrupta de DCTFWeb e créditos ≥ 50% (área até 350 m²) ou 70% (acima) da RMT não decadente.</p>'+
+'<p><b>Regimes:</b> Simples Nacional – terceiros zerados; desoneração – PAT fora da DCTFWeb até 2024 e, pelo ano da aferição, com 25% (2025), 50% (2026), 75% (2027) e 100% (desde 2028) da alíquota (Lei 12.546/2011, arts. 9º-A e 9º-B); pessoa jurídica com contabilidade regular por declaração – DCTFWeb zerada; fator de ajuste (pessoa física, predial) – DCTFWeb zerada quando houver entrega ininterrupta de DCTFWeb e créditos ≥ 50% (área até 350 m²) ou 70% (acima) da RMT não decadente, somente em aferições até 31/12/2026.</p>'+
+'<p><b>Obra de pessoa física a partir de 01/01/2027:</b> a IN RFB nº 2.349/2026 extinguiu o fator de ajuste (revogou o art. 33 da IN RFB nº 2.021/2021 e as remissões dos arts. 28, § 7º, III, e 30, § 6º, III). O saldo após os créditos passa a ser devido, mesmo com 50% ou 70% da RMT já declarados. Continuam aplicáveis o fator social, as reduções por pré-moldado, o aproveitamento de remunerações e a decadência. O simulador adota a data da aferição como marco; não foi localizada regra de transição para obras executadas antes de 2027, ponto a conferir no Diário Oficial e no Sero.</p>'+
 '<p><b>Decadência:</b> contam-se as competências de cada mês entre o início da obra e o fim do período de aferição; é decadente a competência cujo ano seja igual ou anterior ao ano da aferição menos 6 (ex.: aferição em 2025 → competências até 12/2019). Percentual não decadente = meses não decadentes ÷ meses da obra (4 casas).</p>'+
 '<p><b>O que o simulador não faz:</b> aferição de parte da obra ou com área já aferida, consórcio, transferência de responsabilidade, créditos de autos de infração (AIOP), créditos de DCTFWeb de aferição anterior e de eSocial afetados por processo, nem a busca automática da taxa Selic. Informe a taxa de correção de cada crédito/nota como aparece no Sero. A obra com mais de uma inscrição no CNO deve ser simulada separadamente.</p>'+
 '<p><b>VAU:</b> série da Receita Federal (e-CAC › Sero › Consultar Tabela VAU), competências 06/2021 a 12/2026, extraída em 28/12/2026. A fonte marca como divergentes, em 01/2026, as linhas de MS (repete MT), RR (repete AC) e AP (repete PA); o simulador sinaliza esses valores e recomenda conferência no Sero. A série foi cruzada, sem diferença, com os VAUs dos relatórios reais de aferição e com a planilha de origem.</p>'+

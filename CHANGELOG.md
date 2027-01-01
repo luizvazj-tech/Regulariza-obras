@@ -2,6 +2,9 @@
 
 Registro de alterações do Simulador de Aferição de Obras – SERO (https://regulariza-obras.onrender.com/).
 
+## 2027-01-01
+- **Obra de pessoa física (fator de ajuste extinto):** nas aferições a partir de 01/01/2027, a DCTFWeb não é mais zerada pelo fator de ajuste, conforme a IN RFB nº 2.349/2026, que revogou o art. 33 da IN RFB nº 2.021/2021. O marco é a data da aferição; aferições até 31/12/2026 seguem a regra anterior, com aviso do débito que haveria sem o fator. Fator social, pré-moldado, créditos e decadência não mudaram. Resultado, memória de cálculo e ajuda informam a extinção. Pendente: conferir no Diário Oficial o texto integral e eventual regra de transição.
+
 ## 2026-12-28
 - **Desoneração (CPRB):** a contribuição patronal deixou de ser zerada a partir de 2025. Pelo ano da aferição, mantêm-se 25% (2025), 50% (2026), 75% (2027) e 100% (desde 2028) da alíquota de 20%, conforme a Lei 12.546/2011, arts. 9º-A e 9º-B. O resultado traz aviso de conferência, pois o Manual do Sero disponível (08/2024) é anterior à Lei 14.973/2024. Trata do achado M1-07.
 - **Série VAU:** incluída a competência 12/2026 (27 UFs x 7 destinações, 189 valores), a partir da planilha extraída do Sero em 28/12/2026. As 66 competências anteriores da planilha coincidem com a série embutida. Resolve o achado M3-01 da auditoria de 12/2026. Testes: 36 verificações.
